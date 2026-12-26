@@ -1,0 +1,39 @@
+name: CI/CD
+
+# Qualquer branch: build. develop: se o build passar, entra em main (o Vercel publica).
+on:
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI_BUILD: 'true'
+      NEXT_PUBLIC_API_URL: https://exemplo.test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+  merge:
+    if: github.ref_name == 'develop'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          git merge-base --is-ancestor origin/main HEAD || { echo "A main tem commits que a develop não tem."; exit 1; }
+          git push origin HEAD:main
